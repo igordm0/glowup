@@ -129,7 +129,7 @@ function renderDay() {
   const moods = ['', '😣', '😕', '😐', '🙂', '😄'];
   const kv = [
     d.weightKg != null && ['Waga', `${fmt(d.weightKg, 1)} kg`],
-    d.sleepH != null && ['Sen', `${fmt(d.sleepH, 1)} h`],
+    d.sleepH != null && ['Sen' + (d.sleepSource === 'iPhone' ? ' 📱' : ''), `${fmt(d.sleepH, 1)} h${d.sleepStart ? `<small>${d.sleepStart}–${d.sleepEnd}</small>` : ''}`],
     d.mood != null && ['Nastrój', `${moods[d.mood] || ''} ${d.mood}/5`],
     d.energy != null && ['Energia', `${d.energy}/5`],
     d.steps != null && ['Kroki', fmt(d.steps)],
