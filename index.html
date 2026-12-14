@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Glow Up</title>
+  <meta name="theme-color" content="#0c0e11">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Glow Up">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=1">
+</head>
+<body>
+  <div id="splash" class="splash"><div class="mark">G</div></div>
+
+  <section id="login" class="login hidden">
+    <div class="glow" aria-hidden="true"></div>
+    <div class="mark big">G</div>
+    <h1>Glow Up</h1>
+    <p class="muted">Siłownia, jedzenie, woda i sen.<br>Ty piszesz do bota, a tutaj widzisz progres.</p>
+    <button id="btn-login" class="btn btn-primary">Zaloguj przez Google</button>
+    <a class="muted small" href="?demo">Zobacz demo z przykładowymi danymi</a>
+    <p id="login-error" class="error hidden"></p>
+  </section>
+
+  <main id="app" class="app hidden">
+    <header class="top">
+      <div class="brand"><div class="mark">G</div><span>Glow Up</span><em id="phase" class="phase"></em></div>
+      <div class="streak" id="streak" title="Dni z rzędu z wynikiem 60+">🔥 <b>0</b></div>
+      <button id="btn-logout" class="icon-btn" aria-label="Wyloguj">⎋</button>
+    </header>
+
+    <div id="beta-banner" class="beta-banner hidden"></div>
+    <div id="demo-banner" class="demo-banner hidden">Tryb demo – przykładowe dane. <a href="./">Zaloguj się</a></div>
+
+    <nav class="daynav">
+      <button id="prev-day" class="icon-btn" aria-label="Poprzedni dzień">‹</button>
+      <div class="daylabel"><span id="day-title">Dziś</span><small id="day-sub"></small></div>
+      <button id="next-day" class="icon-btn" aria-label="Następny dzień">›</button>
+    </nav>
+
+    <!-- Wynik dnia -->
+    <section class="hero card">
+      <div class="ring-wrap">
+        <svg viewBox="0 0 120 120" class="ring" aria-hidden="true">
+          <circle cx="60" cy="60" r="52" class="ring-bg"/>
+          <circle cx="60" cy="60" r="52" class="ring-fg" id="ring-fg"/>
+        </svg>
+        <div class="ring-num"><b id="score">0</b><small>/100</small></div>
+      </div>
+      <div class="hero-text">
+        <h2 id="score-title">Wynik dnia</h2>
+        <p id="score-hint" class="muted"></p>
+        <div id="score-parts" class="chips"></div>
+      </div>
+    </section>
+
+    <!-- Kafelki -->
+    <section class="tiles">
+      <div class="tile" data-k="water">
+        <div class="tile-head"><span>💧 Woda</span><button id="btn-water" class="pill">+250 ml</button></div>
+        <div class="tile-val"><b id="v-water">0</b><span id="g-water">/ 2500 ml</span></div>
+        <div class="bar"><i id="b-water"></i></div>
+      </div>
+      <div class="tile" data-k="kcal">
+        <div class="tile-head"><span>🍽️ Kalorie</span></div>
+        <div class="tile-val"><b id="v-kcal">0</b><span id="g-kcal">kcal</span></div>
+        <div class="bar"><i id="b-kcal"></i></div>
+      </div>
+      <div class="tile" data-k="protein">
+        <div class="tile-head"><span>🥩 Białko</span></div>
+        <div class="tile-val"><b id="v-protein">0</b><span id="g-protein">g</span></div>
+        <div class="bar"><i id="b-protein"></i></div>
+      </div>
+      <div class="tile" data-k="train">
+        <div class="tile-head"><span>🏋️ Trening</span></div>
+        <div class="tile-val"><b id="v-train">—</b><span id="g-train"></span></div>
+        <div class="bar"><i id="b-train"></i></div>
+      </div>
+    </section>
+
+    <!-- Szczegóły dnia -->
+    <section class="grid2">
+      <div class="card">
+        <h3>Posiłki</h3>
+        <ul id="meals" class="list"></ul>
+      </div>
+      <div class="card">
+        <h3>Treningi</h3>
+        <ul id="workouts" class="list"></ul>
+        <h3 class="mt">Ciało i samopoczucie</h3>
+        <div id="body" class="kv"></div>
+        <h3 class="mt">Notatki z dnia</h3>
+        <ul id="notes" class="list notes"></ul>
+      </div>
+    </section>
+
+    <!-- Progres -->
+    <section class="progress">
+      <div class="sec-head">
+        <h2>Progres</h2>
+        <div class="seg" id="range">
+          <button data-r="14">14 dni</button><button data-r="30" class="on">30 dni</button><button data-r="90">90 dni</button>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="card chart-card">
+          <div class="chart-head"><h3>⚖️ Waga</h3><span id="weight-delta" class="muted small"></span></div>
+          <div class="chart-box"><canvas id="c-weight"></canvas></div>
+          <p id="weight-empty" class="muted small empty hidden">Napisz botowi swoją wagę, np. „ważę 78,4 kg”.</p>
+        </div>
+        <div class="card chart-card">
+          <div class="chart-head"><h3>💧 Woda</h3><span id="water-avg" class="muted small"></span></div>
+          <div class="chart-box"><canvas id="c-water"></canvas></div>
+        </div>
+        <div class="card chart-card">
+          <div class="chart-head"><h3>🍽️ Kalorie</h3><span id="kcal-avg" class="muted small"></span></div>
+          <div class="chart-box"><canvas id="c-kcal"></canvas></div>
+        </div>
+        <div class="card chart-card">
+          <div class="chart-head"><h3>🥩 Białko</h3><span id="protein-avg" class="muted small"></span></div>
+          <div class="chart-box"><canvas id="c-protein"></canvas></div>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="chart-head"><h3>📅 Ostatnie 12 tygodni</h3><span class="muted small">kolor = wynik dnia</span></div>
+          <div id="heatmap" class="heatmap"></div>
+          <div class="legend"><span>0</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>100</span></div>
+        </div>
+        <div class="card">
+          <div class="chart-head"><h3>🏆 Rekordy</h3><span class="muted small">najwyższy ciężar</span></div>
+          <ul id="prs" class="list"></ul>
+        </div>
+      </div>
+
+      <div class="card goals">
+        <h3>🎯 Cele</h3>
+        <div id="goals" class="kv"></div>
+        <p class="muted small">Cele zmieniasz, pisząc do bota, np. „zmień cel białka na 160 g”.</p>
+      </div>
+    </section>
+
+    <footer class="foot muted small">Dane z Twojego bota Glow Up Coach na Discordzie · <a href="https://igordm0.github.io/">hub</a></footer>
+  </main>
+
+  <div id="tip" class="tip hidden"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script type="module" src="app.js?v=1"></script>
+</body>
+</html>
