@@ -36,6 +36,7 @@ a { color: var(--lime); }
   box-shadow: 0 0 24px rgba(200, 245, 60, .35);
 }
 .mark.big { width: 76px; height: 76px; border-radius: 24px; font-size: 34px; }
+img.mark { object-fit: cover; background: #000; box-shadow: 0 0 24px rgba(255,255,255,.18); }
 
 /* Splash + login */
 .splash { position: fixed; inset: 0; display: grid; place-items: center; background: var(--bg); z-index: 50; }
