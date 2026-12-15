@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=1">
+  <link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
   <div id="splash" class="splash"><img class="mark big" src="avatar.jpg" alt=""></div>
@@ -86,6 +86,18 @@
       </div>
     </section>
 
+    <!-- Nawyki + wyzwanie -->
+    <section class="grid2">
+      <div class="card">
+        <div class="chart-head"><h3>✅ Nawyki</h3><span id="habits-sum" class="muted small"></span></div>
+        <ul id="habits" class="habits"></ul>
+      </div>
+      <div class="card challenge" id="challenge-card">
+        <div class="chart-head"><h3>⚡ Wyzwanie tygodnia</h3><span id="challenge-left" class="muted small"></span></div>
+        <div id="challenge"></div>
+      </div>
+    </section>
+
     <!-- Szczegóły dnia -->
     <section class="grid2">
       <div class="card">
@@ -103,6 +115,11 @@
     </section>
 
     <!-- Progres -->
+    <section class="year-goals">
+      <div class="sec-head"><h2>🎯 Cele 2027</h2><span id="year-progress" class="muted small"></span></div>
+      <div id="year-goals" class="goal-list"></div>
+    </section>
+
     <section class="progress">
       <div class="sec-head">
         <h2>Progres</h2>
@@ -129,11 +146,26 @@
           <div class="chart-head"><h3>🥩 Białko</h3><span id="protein-avg" class="muted small"></span></div>
           <div class="chart-box"><canvas id="c-protein"></canvas></div>
         </div>
+        <div class="card chart-card">
+          <div class="chart-head"><h3>😴 Sen</h3><span id="sleep-avg" class="muted small"></span></div>
+          <div class="chart-box"><canvas id="c-sleep"></canvas></div>
+        </div>
+        <div class="card chart-card">
+          <div class="chart-head"><h3>📏 Talia</h3><span id="waist-delta" class="muted small"></span></div>
+          <div class="chart-box"><canvas id="c-waist"></canvas></div>
+          <p id="waist-empty" class="muted small empty hidden">Raz w tygodniu podaj botowi obwód talii, np. „talia 84 cm”.</p>
+        </div>
+      </div>
+
+      <div class="card chart-card lift-card">
+        <div class="chart-head"><h3>🏋️ Progres w ćwiczeniu</h3><select id="lift-select" class="select"></select></div>
+        <div class="chart-box"><canvas id="c-lift"></canvas></div>
+        <p id="lift-empty" class="muted small empty hidden">Podawaj botowi ciężary, np. „przysiad 4×6 80 kg”.</p>
       </div>
 
       <div class="grid2">
         <div class="card">
-          <div class="chart-head"><h3>📅 Ostatnie 12 tygodni</h3><span class="muted small">kolor = wynik dnia</span></div>
+          <div class="chart-head"><h3 id="heat-title">📅 Ostatnie 12 tygodni</h3><span class="muted small">kolor = wynik dnia</span></div>
           <div id="heatmap" class="heatmap"></div>
           <div class="legend"><span>0</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>100</span></div>
         </div>
@@ -141,6 +173,11 @@
           <div class="chart-head"><h3>🏆 Rekordy</h3><span class="muted small">najwyższy ciężar</span></div>
           <ul id="prs" class="list"></ul>
         </div>
+      </div>
+
+      <div class="card badges-card">
+        <div class="chart-head"><h3>🏅 Odznaki</h3><span id="badges-sum" class="muted small"></span></div>
+        <div id="badges" class="badges"></div>
       </div>
 
       <div class="card goals">
@@ -156,6 +193,6 @@
   <div id="tip" class="tip hidden"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-  <script type="module" src="app.js?v=1"></script>
+  <script type="module" src="app.js?v=2"></script>
 </body>
 </html>

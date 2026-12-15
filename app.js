@@ -242,12 +242,18 @@ function renderProgress() {
 
 function renderHeatmap() {
   const today = todayISO();
-  const dow = (new Date(today + 'T12:00:00').getDay() + 6) % 7; // pon = 0
-  const start = addDays(today, -(11 * 7 + dow));
+  const year = isLive();
+  const anchor = year ? startDate() : today;
+  const dow = (new Date(anchor + 'T12:00:00').getDay() + 6) % 7; // pon = 0
+  const start = year ? addDays(anchor, -dow) : addDays(today, -(11 * 7 + dow));
+  const cells = year ? 53 * 7 : 84;
+  $('#heat-title').textContent = year ? `📅 Rok ${startDate().slice(0, 4)}` : '📅 Ostatnie 12 tygodni';
+  $('#heatmap').classList.toggle('year', year);
   const tip = $('#tip');
   let html = '';
-  for (let i = 0; i < 84; i++) {
+  for (let i = 0; i < cells; i++) {
     const d = addDays(start, i);
+    if (year && d > today && d >= startDate()) { html += '<i class="fut"></i>'; continue; }
     if (d > today || !counts(d)) { html += '<i class="future"></i>'; continue; }
     const sc = score(S.days[d]).total;
     const lvl = sc === 0 ? 0 : sc < 40 ? 1 : sc < 60 ? 2 : sc < 80 ? 3 : 4;
@@ -265,7 +271,7 @@ function renderHeatmap() {
   hm.onmouseleave = () => tip.classList.add('hidden');
   hm.onclick = (e) => {
     const t = e.target.closest('i[data-d]');
-    if (t) { S.date = t.dataset.d; renderDay(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    if (t) { S.date = t.dataset.d; renderDay(); renderHabits(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   };
 }
 
@@ -293,19 +299,21 @@ function renderGoals() {
   $('#goals').innerHTML = kv.length ? kv.map(([k, v]) => `<div><small>${k}</small><b>${esc(v)}</b></div>`).join('') : '<p class="empty">Bot zapyta Cię o cele przy pierwszej rozmowie.</p>';
 }
 
-function renderAll() { renderPhase(); renderDay(); renderProgress(); }
+function renderAll() { renderPhase(); renderDay(); renderProgress(); renderV2(); }
 
 // ---------- Interakcje ----------
-$('#prev-day').onclick = () => { S.date = addDays(S.date, -1); renderDay(); };
-$('#next-day').onclick = () => { if (S.date < todayISO()) { S.date = addDays(S.date, 1); renderDay(); } };
+$('#prev-day').onclick = () => { S.date = addDays(S.date, -1); renderDay(); renderHabits(); };
+$('#next-day').onclick = () => { if (S.date < todayISO()) { S.date = addDays(S.date, 1); renderDay(); renderHabits(); } };
 $('#range').onclick = (e) => {
   const b = e.target.closest('button[data-r]');
   if (!b) return;
   S.range = +b.dataset.r;
   $('#range').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
   renderProgress();
+  renderExtraCharts();
 };
 document.addEventListener('keydown', (e) => {
+  if (e.target.closest && e.target.closest('select,input')) return;
   if (e.key === 'ArrowLeft') $('#prev-day').click();
   if (e.key === 'ArrowRight') $('#next-day').click();
 });
@@ -319,11 +327,246 @@ $('#btn-water').onclick = async () => {
   } finally { btn.disabled = false; }
 };
 
+// =====================================================================
+// ===== Glow Up 2.0: nawyki, wyzwanie, cele roczne, wykresy, odznaki =====
+// =====================================================================
+const norm = (s) => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l');
+const countedDays = () => Object.values(S.days).filter((d) => d?.date && counts(d.date) && d.date <= todayISO()).sort((a, b) => (a.date < b.date ? -1 : 1));
+
+// ---------- Nawyki ----------
+function habitDone(date, id) { return !!S.days[date]?.habits?.[id]; }
+function habitStreak(id, from) {
+  let d = from, n = 0;
+  if (!habitDone(d, id) && d === todayISO()) d = addDays(d, -1);
+  while (habitDone(d, id) && counts(d)) { n++; d = addDays(d, -1); }
+  return n;
+}
+function renderHabits() {
+  const hs = S.profile.habits || [];
+  const el = $('#habits');
+  if (!hs.length) {
+    el.innerHTML = '<li class="readonly empty">Napisz botowi, jakie nawyki chcesz codziennie robić (np. kreatyna, skincare, czytanie), a pojawią się tutaj do odhaczania.</li>';
+    $('#habits-sum').textContent = '';
+    return;
+  }
+  const done = hs.filter((h) => habitDone(S.date, h.id)).length;
+  $('#habits-sum').textContent = `${done} / ${hs.length}`;
+  el.innerHTML = hs.map((h) => {
+    const on = habitDone(S.date, h.id), st = habitStreak(h.id, S.date);
+    return `<li class="${on ? 'on' : ''}" data-id="${esc(h.id)}"><span class="box">${on ? '✓' : ''}</span><span class="n">${esc(h.emoji || '')} ${esc(h.name)}</span><span class="st">${st ? `🔥 ${st}` : ''}</span></li>`;
+  }).join('');
+}
+$('#habits').onclick = async (e) => {
+  const li = e.target.closest('li[data-id]');
+  if (!li) return;
+  const id = li.dataset.id, val = !habitDone(S.date, id);
+  if (DEMO || !S.fb) {
+    S.days[S.date] = S.days[S.date] || { date: S.date, meals: [], workouts: [], notes: [] };
+    S.days[S.date].habits = { ...(S.days[S.date].habits || {}), [id]: val };
+    renderAll();
+    return;
+  }
+  const { fs, db, uid } = S.fb;
+  li.classList.toggle('on', val);
+  await fs.setDoc(fs.doc(db, 'users', uid, 'glowup_days', S.date), { date: S.date, habits: { [id]: val }, updatedAt: new Date().toISOString() }, { merge: true });
+};
+
+// ---------- Wyzwanie tygodnia ----------
+function challengeDayOk(c, date) {
+  const d = S.days[date];
+  if (!d) return false;
+  const t = c.dailyTarget;
+  switch (c.metric) {
+    case 'woda': return (d.waterMl || 0) >= (t || goals().water);
+    case 'białko': return (d.protein || 0) >= (t || goals().protein || 120);
+    case 'kroki': return (d.steps || 0) >= (t || 8000);
+    case 'sen': return (d.sleepH || 0) >= (t || 7);
+    case 'treningi': return (d.workouts || []).length > 0;
+    case 'nawyk': {
+      const h = (S.profile.habits || []).find((x) => norm(x.name).includes(norm(c.habit)) || norm(c.habit).includes(norm(x.name)));
+      return h ? !!d.habits?.[h.id] : false;
+    }
+    default: return false;
+  }
+}
+function renderChallenge() {
+  const c = S.profile.challenge, el = $('#challenge');
+  if (!c) {
+    el.innerHTML = '<p class="muted">Bot ustawi Ci wyzwanie w niedzielnym podsumowaniu. Możesz też napisać: „daj mi wyzwanie na ten tydzień”.</p>';
+    $('#challenge-left').textContent = '';
+    return;
+  }
+  const today = todayISO();
+  const days = Array.from({ length: 7 }, (_, i) => addDays(c.start, i));
+  const auto = c.metric && c.metric !== 'inne';
+  const ok = days.filter((d) => d <= today && challengeDayOk(c, d)).length;
+  const target = c.targetDays || 7;
+  const left = Math.max(0, Math.round((new Date(c.end + 'T12:00:00') - new Date(today + 'T12:00:00')) / 864e5));
+  $('#challenge-left').textContent = today > c.end ? 'zakończone' : left === 0 ? 'ostatni dzień' : `${left} ${left === 1 ? 'dzień' : 'dni'} do końca`;
+  el.innerHTML = `<div class="challenge-title">${esc(c.title)}</div>
+    ${c.description ? `<p class="muted small" style="margin:0">${esc(c.description)}</p>` : ''}
+    ${auto ? `<div class="dots">${days.map((d) => `<i class="${d > today ? '' : challengeDayOk(c, d) ? 'ok' : d < today ? 'fail' : ''}${d === today ? ' today' : ''}" title="${short(d)}"></i>`).join('')}</div>
+    <div class="tile-val" style="margin:0"><b>${ok}</b><span>/ ${target} ${c.metric === 'treningi' ? 'treningów' : 'dni'} ${ok >= target ? '· zaliczone 🎉' : ''}</span></div>` : ''}`;
+}
+
+// ---------- Cele roczne ----------
+function latestWeight() { const w = countedDays().filter((d) => d.weightKg); return w.length ? w.at(-1).weightKg : null; }
+function firstWeight() { const w = Object.values(S.days).filter((d) => d.weightKg).sort((a, b) => (a.date < b.date ? -1 : 1)); return w.length ? w[0].weightKg : null; }
+function bestFor(exercise) {
+  let best = 0;
+  const k = norm(exercise);
+  countedDays().forEach((d) => (d.workouts || []).forEach((w) => (w.exercises || []).forEach((e) => {
+    const n = norm(e.name);
+    if ((n.includes(k) || k.includes(n)) && e.weightKg > best) best = e.weightKg;
+  })));
+  return best || null;
+}
+function workoutCount() { return countedDays().filter((d) => (d.workouts || []).length).length; }
+function goalProgress(g) {
+  let cur = g.current ?? null, pct = 0;
+  if (g.kind === 'waga') {
+    cur = latestWeight();
+    const start = g.start ?? firstWeight();
+    if (cur != null && start != null && g.target != null && start !== g.target) pct = (start - cur) / (start - g.target);
+  } else if (g.kind === 'ciężar') {
+    cur = bestFor(g.exercise || g.title);
+    if (cur && g.target) pct = cur / g.target;
+  } else if (g.kind === 'treningi') {
+    cur = workoutCount();
+    if (g.target) pct = cur / g.target;
+  } else if (g.kind === 'tak/nie') {
+    pct = g.done ? 1 : 0;
+  } else if (g.target) {
+    pct = (cur || 0) / g.target;
+  }
+  if (g.done) pct = 1;
+  return { cur, pct: Math.max(0, Math.min(1, pct || 0)) };
+}
+function renderYearGoals() {
+  const gs = S.profile.year_goals || [];
+  const el = $('#year-goals');
+  if (!gs.length) {
+    el.innerHTML = '<div class="goal"><div class="t">Nie masz jeszcze celów na 2027</div><div class="k">Napisz botowi np.: „moje cele na 2027: zejść do 76 kg, wycisnąć 100 kg, 150 treningów” – pojawią się tutaj z paskami postępu.</div></div>';
+    $('#year-progress').textContent = '';
+    return;
+  }
+  const rows = gs.map((g) => ({ g, ...goalProgress(g) }));
+  const avgPct = rows.reduce((s, r) => s + r.pct, 0) / rows.length;
+  $('#year-progress').textContent = `średnio ${Math.round(avgPct * 100)}%`;
+  const unit = (g) => g.unit || (g.kind === 'waga' || g.kind === 'ciężar' ? 'kg' : '');
+  el.innerHTML = rows.map(({ g, cur, pct }) => `<div class="goal${pct >= 1 ? ' done' : ''}">
+      <div class="top"><span class="t">${pct >= 1 ? '✅ ' : ''}${esc(g.title)}</span><span class="v">${g.kind === 'tak/nie' ? (g.done ? 'zrobione' : 'w trakcie') : `${cur != null ? fmt(cur, 1).replace(/,0$/, '') : '—'} / ${g.target != null ? fmt(g.target, 1).replace(/,0$/, '') : '?'} ${esc(unit(g))}`}</span></div>
+      <div class="bar"><i style="width:${Math.round(pct * 100)}%"></i></div>
+      <div class="k">${Math.round(pct * 100)}%${g.kind === 'waga' ? ' · liczone z Twoich ważeń' : g.kind === 'ciężar' ? ' · z rekordów na treningach' : g.kind === 'treningi' ? ' · liczone automatycznie' : ''}</div>
+    </div>`).join('');
+}
+
+// ---------- Dodatkowe wykresy ----------
+let liftChoice = null;
+function exerciseList() {
+  const cnt = {};
+  countedDays().forEach((d) => (d.workouts || []).forEach((w) => (w.exercises || []).forEach((e) => {
+    if (!e.weightKg) return;
+    const k = norm(e.name);
+    cnt[k] = cnt[k] || { name: e.name, n: 0 };
+    cnt[k].n++;
+  })));
+  return Object.entries(cnt).sort((a, b) => b[1].n - a[1].n);
+}
+function renderExtraCharts() {
+  const n = S.range;
+  const sl = series((d) => d?.sleepH, n);
+  $('#sleep-avg').textContent = `śr. ${fmt(avg(sl.values), 1)} h`;
+  drawChart('#c-sleep', 'bar', sl, '#7c8cff', 'h', S.profile.sleep_goal_h || 7.5);
+
+  const wl = series((d) => d?.measurements?.waistCm, Math.max(n, 90));
+  const wv = wl.values.filter((v) => v != null);
+  $('#waist-empty').classList.toggle('hidden', wv.length > 0);
+  $('#waist-delta').textContent = wv.length > 1 ? `${wv.at(-1) - wv[0] > 0 ? '+' : ''}${fmt(wv.at(-1) - wv[0], 1)} cm` : '';
+  drawChart('#c-waist', 'line', wl, '#f5a54a', 'cm', null);
+
+  const list = exerciseList(), sel = $('#lift-select');
+  if (!liftChoice || !list.some(([k]) => k === liftChoice)) liftChoice = list[0]?.[0] || null;
+  sel.innerHTML = list.map(([k, v]) => `<option value="${esc(k)}"${k === liftChoice ? ' selected' : ''}>${esc(v.name)}</option>`).join('');
+  sel.classList.toggle('hidden', !list.length);
+  $('#lift-empty').classList.toggle('hidden', list.length > 0);
+  const pts = [];
+  countedDays().forEach((d) => {
+    let best = 0;
+    (d.workouts || []).forEach((w) => (w.exercises || []).forEach((e) => { if (norm(e.name) === liftChoice && e.weightKg > best) best = e.weightKg; }));
+    if (best) pts.push([d.date, best]);
+  });
+  drawChart('#c-lift', 'line', { labels: pts.map((p) => p[0]), values: pts.map((p) => p[1]) }, '#c8f53c', 'kg', null);
+}
+$('#lift-select').onchange = (e) => { liftChoice = e.target.value; renderExtraCharts(); };
+
+// ---------- Odznaki ----------
+function maxRun(pred) {
+  let best = 0, cur = 0, prev = null;
+  countedDays().forEach((d) => {
+    if (prev && addDays(prev, 1) !== d.date) cur = 0;
+    cur = pred(d) ? cur + 1 : 0;
+    best = Math.max(best, cur);
+    prev = d.date;
+  });
+  return best;
+}
+function renderBadges() {
+  const g = goals();
+  const days = countedDays();
+  const wc = workoutCount();
+  const hs = S.profile.habits || [];
+  const scoreRun = maxRun((d) => score(d).total >= 60);
+  const fw = firstWeight(), lw = latestWeight();
+  const waists = days.filter((d) => d.measurements?.waistCm).map((d) => d.measurements.waistCm);
+  const allHabitsDays = hs.length ? days.filter((d) => hs.every((h) => d.habits?.[h.id])).length : 0;
+  const lifts = exerciseList().length;
+  const list = [
+    ['🌱', 'Pierwszy krok', 'pierwszy zapisany dzień', days.length >= 1],
+    ['🔥', 'Tydzień ognia', '7 dni z rzędu 60+', scoreRun >= 7],
+    ['☄️', 'Miesiąc ognia', '30 dni z rzędu 60+', scoreRun >= 30],
+    ['💯', 'Perfekcyjny dzień', 'wynik 100/100', days.some((d) => score(d).total >= 100)],
+    ['💧', 'Nawodniony', '7 dni z rzędu cel wody', maxRun((d) => (d.waterMl || 0) >= g.water) >= 7],
+    ['🥩', 'Białkowy tydzień', '7 dni z rzędu cel białka', g.protein ? maxRun((d) => (d.protein || 0) >= g.protein) >= 7 : false],
+    ['😴', 'Wyspany', '7 nocy z rzędu 7 h+', maxRun((d) => (d.sleepH || 0) >= 7) >= 7],
+    ['🏋️', '10 treningów', '', wc >= 10],
+    ['💪', '50 treningów', '', wc >= 50],
+    ['🦾', '100 treningów', '', wc >= 100],
+    ['🏆', 'Siłacz', '5 ćwiczeń z ciężarem', lifts >= 5],
+    ['✅', 'Nawykowiec', '30 dni wszystkich nawyków', allHabitsDays >= 30],
+    ['⚖️', '−5 kg', 'od pierwszego ważenia', fw != null && lw != null && fw - lw >= 5],
+    ['📏', '−5 cm talii', '', waists.length > 1 && waists[0] - waists.at(-1) >= 5],
+    ['🗓️', '100 dni', 'glow upu od startu', isLive() && dayNumber() >= 100],
+    ['👑', 'Cały rok', '365 dni glow upu', isLive() && dayNumber() >= 365],
+  ];
+  const got = list.filter((b) => b[3]).length;
+  $('#badges-sum').textContent = `${got} / ${list.length}`;
+  $('#badges').innerHTML = list.map(([e, n, d, ok]) => `<div class="badge${ok ? ' got' : ''}" title="${esc(d || n)}"><div class="e">${e}</div><div class="n">${esc(n)}</div>${d ? `<div class="d">${esc(d)}</div>` : ''}</div>`).join('');
+}
+
+function renderV2() {
+  renderHabits();
+  renderChallenge();
+  renderYearGoals();
+  if (window.Chart) renderExtraCharts();
+  renderBadges();
+}
+
 // ---------- Dane: demo ----------
 function demoData() {
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  S.profile = { main_goal: 'Zbudować formę na lato', target_weight_kg: 76, water_goal_ml: 3000, kcal_goal: 2400, protein_goal_g: 150, workouts_per_week: 4, training_plan: 'PN góra, WT dół, CZW góra, PT dół' };
+  S.profile = {
+    main_goal: 'Zbudować formę na lato', target_weight_kg: 76, water_goal_ml: 3000, kcal_goal: 2400, protein_goal_g: 150, workouts_per_week: 4, training_plan: 'PN góra, WT dół, CZW góra, PT dół',
+    habits: [{ id: 'h1', name: 'Kreatyna', emoji: '💊' }, { id: 'h2', name: 'Skincare wieczorem', emoji: '🧴' }, { id: 'h3', name: '10 min rozciągania', emoji: '🧘' }, { id: 'h4', name: 'Bez słodyczy', emoji: '🍫' }],
+    year_goals: [
+      { id: 'g1', title: 'Zejść do 76 kg', kind: 'waga', target: 76, start: 81.2, unit: 'kg' },
+      { id: 'g2', title: 'Wycisnąć 80 kg na klatę', kind: 'ciężar', exercise: 'Wyciskanie sztangi', target: 80 },
+      { id: 'g3', title: '150 treningów', kind: 'treningi', target: 150, unit: 'treningów' },
+      { id: 'g4', title: 'Przeczytać 12 książek', kind: 'liczba', target: 12, current: 3, unit: 'książek' },
+    ],
+    challenge: { title: '3 litry wody codziennie', description: 'Nawodnienie = energia i lepsza skóra. Liczy się każdy dzień z 3 l.', metric: 'woda', dailyTarget: 3000, targetDays: 6, start: addDays(todayISO(), -3), end: addDays(todayISO(), 3) },
+  };
   let weight = 81.2, bench = 60;
   const plan = { 1: 'Góra – klata, plecy', 2: 'Dół – nogi', 4: 'Góra – barki, ręce', 5: 'Dół + brzuch' };
   for (let i = 89; i >= 0; i--) {
@@ -343,6 +586,8 @@ function demoData() {
       waterMl: i === 0 ? 1250 : 1800 + Math.round(rnd() * 1400 / 250) * 250,
       kcal: meals.reduce((s, m) => s + m.kcal, 0), protein: meals.reduce((s, m) => s + m.protein, 0),
       weightKg: rnd() < .6 ? Math.round(weight * 10) / 10 : undefined, sleepH: Math.round((6 + rnd() * 2.5) * 2) / 2, mood: 3 + Math.round(rnd() * 2),
+      habits: { h1: rnd() < .9, h2: rnd() < .75, h3: rnd() < .5, h4: rnd() < .7 },
+      measurements: dow === 0 ? { waistCm: Math.round((88 - (89 - i) / 18 + rnd() * .6) * 10) / 10 } : undefined,
     };
   }
 }
@@ -374,7 +619,7 @@ async function startFirebase() {
     $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
     S.fb = { fs, db, uid: user.uid };
     console.log('Twój Firebase UID (do .env bota):', user.uid);
-    const from = addDays(todayISO(), -120);
+    const from = addDays(todayISO(), -400);
     unsub.push(fs.onSnapshot(fs.query(fs.collection(db, 'users', user.uid, 'glowup_days'), fs.where('date', '>=', from)), (snap) => {
       S.days = {}; snap.docs.forEach((d) => { S.days[d.id] = d.data(); }); renderAll();
     }, (e) => showFatal(e)));

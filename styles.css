@@ -154,3 +154,46 @@ img.mark { object-fit: cover; background: #000; box-shadow: 0 0 24px rgba(255,25
 .beta-banner { margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: var(--card); border: 1px dashed var(--line); font-size: 14px; display: flex; gap: 10px; align-items: center; }
 .beta-banner b { color: var(--lime); }
 .daylabel small .tag { margin-left: 6px; font-size: 11px; padding: 1px 6px; border-radius: 6px; background: var(--card-2); }
+
+/* ===== 2.0 ===== */
+.habits { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.habits li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--card-2); cursor: pointer; user-select: none; transition: background .15s; }
+.habits li:hover { background: #232832; }
+.habits li .box { width: 22px; height: 22px; border-radius: 7px; border: 2px solid var(--line); display: grid; place-items: center; font-size: 13px; flex: none; color: var(--lime-ink); }
+.habits li.on .box { background: var(--lime); border-color: var(--lime); }
+.habits li.on .n { color: var(--muted); text-decoration: line-through; }
+.habits li .n { flex: 1; font-weight: 700; }
+.habits li .st { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.habits li.readonly { cursor: default; }
+.challenge-title { font: 700 18px var(--display); margin: 2px 0 4px; }
+.challenge .dots { display: flex; gap: 6px; margin: 14px 0 8px; }
+.challenge .dots i { flex: 1; height: 10px; border-radius: 99px; background: var(--card-2); }
+.challenge .dots i.ok { background: var(--lime); }
+.challenge .dots i.fail { background: #3a2a2a; }
+.challenge .dots i.today { outline: 2px solid var(--text); outline-offset: 1px; }
+.year-goals { margin-top: 28px; }
+.year-goals .sec-head { margin-bottom: 12px; }
+.goal-list { display: grid; grid-template-columns: 1fr; gap: 12px; }
+@media (min-width: 760px) { .goal-list { grid-template-columns: 1fr 1fr; } }
+.goal { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 16px 18px; }
+.goal .top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.goal .t { font-weight: 800; }
+.goal .v { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.goal .bar { margin-top: 10px; }
+.goal .bar i { background: linear-gradient(90deg, #94bb2a, var(--lime)); }
+.goal.done { border-color: rgba(200,245,60,.45); }
+.goal .k { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.lift-card { margin-top: 12px; }
+.select { background: var(--card-2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; font: 600 13px var(--body); max-width: 55%; }
+.badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+.badge { text-align: center; padding: 12px 8px; border-radius: 14px; background: var(--card-2); border: 1px solid transparent; }
+.badge .e { font-size: 28px; line-height: 1.2; filter: grayscale(1); opacity: .35; }
+.badge .n { font-size: 12px; font-weight: 800; margin-top: 4px; }
+.badge .d { font-size: 11px; color: var(--muted); }
+.badge.got { border-color: rgba(200,245,60,.35); background: linear-gradient(180deg, rgba(200,245,60,.08), var(--card-2)); }
+.badge.got .e { filter: none; opacity: 1; }
+.badges-card { margin-top: 12px; }
+.heatmap.year { grid-template-columns: repeat(53, 1fr); gap: 2px; max-width: none; }
+.heatmap.year i { border-radius: 2px; }
+.card:has(.heatmap.year) { grid-column: 1 / -1; }
+.heatmap i.fut { background: var(--card-2); opacity: .35; }
